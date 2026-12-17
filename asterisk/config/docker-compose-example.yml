@@ -1,0 +1,34 @@
+version: "3.7"
+
+services:
+ #FAX-Service
+  asterisk:
+    image: andrius/asterisk:latest
+    container_name: asterisk-fax
+    restart: unless-stopped
+    network_mode: host
+    entrypoint: ["/bin/sh", "-c", "asterisk -f & while true; do asterisk -rx 'pjsip show registrations' > /var/spool/asterisk/status/reg.txt 2>/dev/null; sleep 15; done"]
+    healthcheck:
+      test: ["CMD-SHELL", "asterisk -rx 'pjsip show registrations' | grep -q 'Registered'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    volumes:
+      - ./data/asterisk/config/pjsip.conf:/etc/asterisk/pjsip.conf
+      - ./data/asterisk/config/extensions.conf:/etc/asterisk/extensions.conf
+      - ./data/asterisk/config/modules.conf:/etc/asterisk/modules.conf
+      - ./data/asterisk/spool/outgoing:/var/spool/asterisk/outgoing
+      - ./data/asterisk/spool/fax:/var/spool/asterisk/fax
+      - ./data/asterisk/spool/status:/var/spool/asterisk/status
+
+  fax-web:
+    build: ./data/fax-web
+    container_name: fax-web-ui
+    restart: unless-stopped
+    ports:
+      - "8087:8080"
+    volumes:
+      - ./data/asterisk/spool/outgoing:/spool/outgoing
+      - ./data/asterisk/spool/fax:/spool/fax
+      - ./data/asterisk/spool/status:/spool/status
+
